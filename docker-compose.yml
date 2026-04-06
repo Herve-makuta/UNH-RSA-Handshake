@@ -1,0 +1,33 @@
+services:
+  rsa-server:
+    build:
+      context: ./server
+    container_name: rsa-server
+    volumes:
+      - ./keys:/keys
+    ports:
+      - "5000:5000"
+    networks:
+      - secure-net
+    environment:
+      - KEYS_DIR=/keys
+    restart: unless-stopped
+
+  rsa-client-demo:
+    build:
+      context: ./client
+    container_name: rsa-client-demo
+    depends_on:
+      - rsa-server
+    networks:
+      - secure-net
+    environment:
+      - SERVER_URL=http://rsa-server:5000
+      - CLIENT_ID=demo-client-001
+    stdin_open: true
+    tty: true
+
+networks:
+  secure-net:
+    driver: bridge
+    internal: true
