@@ -59,16 +59,39 @@ def perform_handshake(encrypted_key_b64: str) -> str:
     return session_id
 
 
-def encrypt_message(aes_key: bytes, plaintext: str) -> str:
-    """Chiffre un message avec AES-256-GCM et retourne IV || ciphertext || tag en Base64."""
+def encrypt_message(aes_key: bytes, plaintext: str) -> tuple[str, dict]:
+    """Chiffre un message avec AES-256-GCM et retourne (Base64, détails_debug)."""
     aesgcm = AESGCM(aes_key)
     iv = os.urandom(12)
     ciphertext_and_tag = aesgcm.encrypt(iv, plaintext.encode("utf-8"), None)
-    return base64.b64encode(iv + ciphertext_and_tag).decode()
+    
+    # Séparer ciphertext et tag pour le debug
+    ciphertext = ciphertext_and_tag[:-16]  # Tout sauf les 16 derniers octets (tag)
+    tag = ciphertext_and_tag[-16:]         # Les 16 derniers octets (tag)
+    
+    encrypted_b64 = base64.b64encode(iv + ciphertext_and_tag).decode()
+    
+    debug_info = {
+        "iv_hex": iv.hex(),
+        "ciphertext_hex": ciphertext.hex(),
+        "tag_hex": tag.hex(),
+        "total_b64": encrypted_b64
+    }
+    
+    return encrypted_b64, debug_info
 
 
 def send_message(session_id: str, aes_key: bytes, plaintext: str):
-    encrypted_body = encrypt_message(aes_key, plaintext)
+    print(f"\n🔓 Message en clair : '{plaintext}'")
+    
+    encrypted_body, debug_info = encrypt_message(aes_key, plaintext)
+    
+    print("🔒 Données chiffrées :")
+    print(f"   • IV (12 octets)      : {debug_info['iv_hex']}")
+    print(f"   • Ciphertext          : {debug_info['ciphertext_hex']}")
+    print(f"   • Tag GCM (16 octets) : {debug_info['tag_hex']}")
+    print(f"   • Total Base64        : {debug_info['total_b64'][:50]}{'...' if len(debug_info['total_b64']) > 50 else ''}")
+    
     url = f"{SERVER_URL}/message"
     resp = requests.post(
         url,
